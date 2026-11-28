@@ -1,5 +1,6 @@
 local M = {}
 local E = require("spoil.error")
+local notify = require("spoil.notify")
 local views = {}
 local states = {}
 local buffers = {}
@@ -14,6 +15,7 @@ end
 M.register_view("playlists", require("spoil.explorer.playlists"))
 M.register_view("tracks", require("spoil.explorer.tracks"))
 M.register_view("liked", require("spoil.explorer.liked"))
+M.register_view("search", require("spoil.explorer.search"))
 
 local function get_state()
   return states[vim.api.nvim_get_current_buf()]
@@ -57,12 +59,17 @@ local load_view
 local open_view
 
 local function spec_for_uri(uri)
-  local path = uri:match("^spoil://(.+)$")
+  local path, query = uri:match("^spoil://([^?]*)(.*)$")
   if path == "playlist" then
     return { name = "playlists", context = {} }
   end
   if path == "liked" then
     return { name = "liked", context = {} }
+  end
+  if path == "search" then
+    local value = query:match("[?&]q=([^&]*)")
+    local decoded = value and vim.uri_decode((value:gsub("%+", " "))) or ""
+    return { name = "search", context = { query = decoded } }
   end
   local id = path and path:match("^playlist/([^?]+)")
   if id and id ~= "" then
@@ -77,11 +84,15 @@ local function uri_for(name, context)
     if not id then return nil end
     return "spoil://playlist/" .. id
   end
+  if name == "search" then
+    local encoded = vim.uri_encode(context and context.query or ""):gsub("%%20", "+")
+    return "spoil://search?q=" .. encoded
+  end
   return "spoil://" .. name
 end
 
 local function cache_key(name, ctx)
-  return name .. ":" .. ((ctx and ctx.playlist_id) or "")
+  return name .. ":" .. ((ctx and (ctx.playlist_id or ctx.query)) or "")
 end
 
 local function items_of(data)
@@ -181,9 +192,7 @@ local function apply_keymaps(buf, view)
           return
         end
       end
-      if state.view and (state.view.name == "tracks" or state.view.name == "liked") then
-        return M.open_playlists()
-      end
+      if state.view and state.view.name ~= "playlists" then return M.open_playlists() end
       pcall(vim.api.nvim_buf_delete, buf, { force = true })
     end,
     close = function()
@@ -437,6 +446,41 @@ end
 
 function M.open_liked()
   open_view("spoil://liked", "liked", {})
+end
+
+function M.open_search(query)
+  open_view(uri_for("search", { query = query }), "search", { query = query })
+end
+
+function M.show_more()
+  local buf = vim.api.nvim_get_current_buf()
+  local state = states[buf]
+  local view = state and state.view
+  if not view or view.name ~= "search" then return end
+
+  local vd = views.search
+  if not vd or not vd.fetch_more then return end
+
+  vd.fetch_more(view.context, function(err, data)
+    if err then
+      E.notify(err)
+      return
+    end
+
+    local items = data and data.items or {}
+    if #items == 0 then
+      notify.info("No more search results")
+      return
+    end
+
+    for _, item in ipairs(items) do
+      table.insert(view.items, item)
+    end
+    cache[cache_key(view.name, view.context)] = view.items
+    if states[buf] and states[buf].view == view and vim.api.nvim_buf_is_valid(buf) then
+      render(buf, view)
+    end
+  end)
 end
 
 function M.open_playlist(id)

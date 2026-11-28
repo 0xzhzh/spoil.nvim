@@ -60,8 +60,8 @@ local commands = {
     run = function() user_api.logout() end,
   },
   search = {
-    desc = "Search for songs/albums/artists",
-    run = function() E.notify(E.not_implemented("search")) end,
+    desc = "Search for tracks",
+    run = function(args) user_api.search(table.concat(args, " ")) end,
   },
 }
 

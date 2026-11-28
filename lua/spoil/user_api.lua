@@ -97,6 +97,23 @@ function M.open_liked()
   explorer.open_liked()
 end
 
+function M.search(term)
+  term = vim.trim(term or "")
+  if term == "" then
+    vim.ui.input({ prompt = "Search Spotify: " }, function(input)
+      if input and vim.trim(input) ~= "" then M.search(input) end
+    end)
+    return
+  end
+
+  if not require_auth(function() M.search(term) end) then return end
+  explorer.open_search(term)
+end
+
+function M.show_more()
+  explorer.show_more()
+end
+
 function M.open_playlist(id)
   if not require_auth(function() M.open_playlist(id) end) then return end
   if id == nil then

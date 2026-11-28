@@ -221,6 +221,88 @@ T["renders liked songs"] = function()
   eq(r.selected.uri, "spotify:track:1")
 end
 
+T["renders track search results"] = function()
+  local r = child.lua_get([==[(function()
+    local api = require("spoil.api")
+    local seen
+    api.search = function(opts, cb)
+      seen = opts
+      cb(nil, {
+        tracks = {
+          items = {
+            {
+              name = "Song",
+              uri = "spotify:track:1",
+              artists = { { name = "Artist" } },
+              album = { name = "Album" },
+              duration_ms = 222000,
+            },
+          },
+        },
+      })
+    end
+
+    local explorer = require("spoil.explorer")
+    explorer.open_search("a b")
+    local buf = vim.api.nvim_get_current_buf()
+    return {
+      name = vim.api.nvim_buf_get_name(buf),
+      filetype = vim.bo[buf].filetype,
+      lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false),
+      selected = explorer.get_selected_track(),
+      seen = seen,
+    }
+  end)()]==])
+
+  eq(r.name, "spoil://search?q=a+b")
+  eq(r.filetype, "spoil-tracks")
+  eq(r.lines, { "Song  3:42  Artist  Album" })
+  eq(r.selected.uri, "spotify:track:1")
+  eq(r.seen, { query = "a b", type = "track", limit = 10, offset = 0 })
+end
+
+T["fetches search results in configurable batches"] = function()
+  local r = child.lua_get([==[(function()
+    local api = require("spoil.api")
+    local config = require("spoil.config")
+    local offsets = {}
+    api.search = function(opts, cb)
+      offsets[#offsets + 1] = opts.offset
+      local items = {}
+      for i = 1, opts.limit do
+        local n = opts.offset + i
+        items[#items + 1] = {
+          name = "Song " .. n,
+          uri = "spotify:track:" .. n,
+          artists = { { name = "Artist" } },
+          album = { name = "Album" },
+          duration_ms = 1000,
+        }
+      end
+      cb(nil, { tracks = { items = items, next = "next", total = 100 } })
+    end
+
+    local explorer = require("spoil.explorer")
+    explorer.open_search("song")
+    local buf = vim.api.nvim_get_current_buf()
+    local initial = vim.api.nvim_buf_line_count(buf)
+    explorer.show_more()
+    local more = vim.api.nvim_buf_line_count(buf)
+
+    return {
+      initial = initial,
+      more = more,
+      offsets = offsets,
+      configured = config.options.search,
+    }
+  end)()]==])
+
+  eq(r.configured, { initial = 40, more = 20 })
+  eq(r.initial, 40)
+  eq(r.more, 60)
+  eq(r.offsets, { 0, 10, 20, 30, 40, 50 })
+end
+
 T["background re-render leaves other windows' cursors alone"] = function()
   local r = child.lua_get([==[(function()
     local api = require("spoil.api")

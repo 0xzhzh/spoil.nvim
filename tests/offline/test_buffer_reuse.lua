@@ -171,6 +171,21 @@ T["opens spoil URIs with :edit"] = function()
       })
     end
     api.saved_tracks = api.playlist_items
+    api.search = function(_, cb)
+      cb(nil, {
+        tracks = {
+          items = {
+            {
+              name = "Song",
+              uri = "spotify:track:1",
+              artists = { { name = "Artist" } },
+              album = { name = "Album" },
+              duration_ms = 222000,
+            },
+          },
+        },
+      })
+    end
 
     require("spoil.explorer")
     vim.cmd("edit spoil://playlist")
@@ -197,6 +212,14 @@ T["opens spoil URIs with :edit"] = function()
       lines = vim.api.nvim_buf_get_lines(liked_buf, 0, -1, false),
     }
 
+    vim.cmd("edit spoil://search?q=a+b")
+    local search_buf = vim.api.nvim_get_current_buf()
+    local search = {
+      name = vim.api.nvim_buf_get_name(search_buf),
+      filetype = vim.bo[search_buf].filetype,
+      lines = vim.api.nvim_buf_get_lines(search_buf, 0, -1, false),
+    }
+
     vim.cmd("edit spoil://playlist")
     local reused = vim.api.nvim_get_current_buf() == playlists_buf
     local count = 0
@@ -205,12 +228,17 @@ T["opens spoil URIs with :edit"] = function()
       if name == "spoil://playlist" or name == "spoil://playlist/p1" then count = count + 1 end
     end
 
-    return { playlists = playlists, tracks = tracks, liked = liked, reused = reused, count = count }
+    return { playlists = playlists, tracks = tracks, liked = liked, search = search, reused = reused, count = count }
   end)()]])
 
   eq(r.playlists, { name = "spoil://playlist", filetype = "spoil-playlists", lines = { "Mix  1  private  alice" } })
   eq(r.tracks, { name = "spoil://playlist/p1", filetype = "spoil-tracks", lines = { "Song  3:42  Artist  Album" } })
   eq(r.liked, { name = "spoil://liked", filetype = "spoil-tracks", lines = { "Song  3:42  Artist  Album" } })
+  eq(r.search, {
+    name = "spoil://search?q=a+b",
+    filetype = "spoil-tracks",
+    lines = { "Song  3:42  Artist  Album" },
+  })
   eq(r.reused, true)
   eq(r.count, 2)
 end

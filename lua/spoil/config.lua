@@ -29,6 +29,10 @@ M.defaults = {
   notify = {
     backend = "native",
   },
+  search = {
+    initial = 40,
+    more = 20,
+  },
   statusline = {
     sep = " | ",
     fmt = { "artist", "title" },
