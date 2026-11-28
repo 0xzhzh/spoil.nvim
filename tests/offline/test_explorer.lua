@@ -303,6 +303,45 @@ T["fetches search results in configurable batches"] = function()
   eq(r.offsets, { 0, 10, 20, 30, 40, 50 })
 end
 
+T["fetches playlist tracks in configurable batches"] = function()
+  local r = child.lua_get([==[(function()
+    local api = require("spoil.api")
+    local config = require("spoil.config")
+    local offsets = {}
+    api.playlist_items = function(opts, cb)
+      offsets[#offsets + 1] = opts.offset
+      local items = {}
+      for i = 1, opts.limit do
+        local n = opts.offset + i
+        items[#items + 1] = {
+          item = {
+            name = "Track " .. n,
+            uri = "spotify:track:" .. n,
+            artists = { { name = "Artist" } },
+            album = { name = "Album" },
+            duration_ms = 1000,
+          },
+        }
+      end
+      cb(nil, { items = items, next = "next", total = 1000 })
+    end
+
+    local explorer = require("spoil.explorer")
+    explorer.open_playlist("p1")
+    local buf = vim.api.nvim_get_current_buf()
+    local initial = vim.api.nvim_buf_line_count(buf)
+    explorer.show_more()
+    local more = vim.api.nvim_buf_line_count(buf)
+
+    return { initial = initial, more = more, offsets = offsets, configured = config.options.tracks }
+  end)()]==])
+
+  eq(r.configured, { initial = 200, more = 40 })
+  eq(r.initial, 200)
+  eq(r.more, 240)
+  eq(r.offsets, { 0, 50, 100, 150, 200 })
+end
+
 T["background re-render leaves other windows' cursors alone"] = function()
   local r = child.lua_get([==[(function()
     local api = require("spoil.api")

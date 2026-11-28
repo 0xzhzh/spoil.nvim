@@ -32,20 +32,30 @@ function M.my_playlists(_, callback)
   return H.paginate("https://api.spotify.com/v1/me/playlists", callback)
 end
 
---- Get items in a playlist (paginated).
----@param opts { playlist_id: string }
+--- Get one page of items in a playlist.
+---@param opts { playlist_id: string, limit?: integer, offset?: integer }
 ---@param callback? spoil.Callback
 ---@return table|spoil.Error
 function M.playlist_items(opts, callback)
-  return H.paginate("https://api.spotify.com/v1/playlists/" .. opts.playlist_id .. "/items", callback)
+  return H.get(
+    H.add_query(
+      "https://api.spotify.com/v1/playlists/" .. opts.playlist_id .. "/items",
+      { limit = opts.limit, offset = opts.offset }
+    ),
+    callback
+  )
 end
 
---- Get the current user's saved tracks (paginated).
----@param _ nil
+--- Get one page of the current user's saved tracks.
+---@param opts? { limit?: integer, offset?: integer }
 ---@param callback? spoil.Callback
 ---@return table|spoil.Error
-function M.saved_tracks(_, callback)
-  return H.paginate("https://api.spotify.com/v1/me/tracks", callback)
+function M.saved_tracks(opts, callback)
+  opts = opts or {}
+  return H.get(
+    H.add_query("https://api.spotify.com/v1/me/tracks", { limit = opts.limit, offset = opts.offset }),
+    callback
+  )
 end
 
 --- Get the current playback state, including track, progress, and device info.

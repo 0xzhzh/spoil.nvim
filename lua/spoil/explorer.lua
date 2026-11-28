@@ -240,7 +240,9 @@ load_view = function(buf, view)
   local key = cache_key(view.name, view.context)
   local cached = cache[key]
   if cached then
-    view.items = cached
+    view.items = cached.items or {}
+    view.context.next_offset = cached.next_offset
+    view.context.exhausted = cached.exhausted
   end
   render(buf, view)
   apply_keymaps(buf, view)
@@ -255,7 +257,11 @@ load_view = function(buf, view)
       return
     end
     local items = items_of(data)
-    cache[key] = items
+    cache[key] = {
+      items = items,
+      next_offset = view.context.next_offset,
+      exhausted = view.context.exhausted,
+    }
     view.items = items
     local s = states[buf]
     if s and vim.api.nvim_buf_is_valid(buf) and s.view == view then
@@ -456,9 +462,9 @@ function M.show_more()
   local buf = vim.api.nvim_get_current_buf()
   local state = states[buf]
   local view = state and state.view
-  if not view or view.name ~= "search" then return end
+  if not view then return end
 
-  local vd = views.search
+  local vd = views[view.name]
   if not vd or not vd.fetch_more then return end
 
   vd.fetch_more(view.context, function(err, data)
@@ -469,14 +475,18 @@ function M.show_more()
 
     local items = data and data.items or {}
     if #items == 0 then
-      notify.info("No more search results")
+      notify.info("No more results")
       return
     end
 
     for _, item in ipairs(items) do
       table.insert(view.items, item)
     end
-    cache[cache_key(view.name, view.context)] = view.items
+    cache[cache_key(view.name, view.context)] = {
+      items = view.items,
+      next_offset = view.context.next_offset,
+      exhausted = view.context.exhausted,
+    }
     if states[buf] and states[buf].view == view and vim.api.nvim_buf_is_valid(buf) then
       render(buf, view)
     end

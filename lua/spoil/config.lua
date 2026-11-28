@@ -33,6 +33,10 @@ M.defaults = {
     initial = 40,
     more = 20,
   },
+  tracks = {
+    initial = 200,
+    more = 40,
+  },
   statusline = {
     sep = " | ",
     fmt = { "artist", "title" },

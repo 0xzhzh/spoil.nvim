@@ -1,5 +1,7 @@
 local api = require("spoil.api")
+local config = require("spoil.config")
 local format = require("spoil.format")
+local paging = require("spoil.paging")
 
 local function track_of(item)
   return item.item or item.track
@@ -19,11 +21,44 @@ local function duration_of(track)
   return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
 
+local function fetch_page(ctx, offset, limit, cb)
+  api.playlist_items({ playlist_id = ctx.playlist_id, limit = limit, offset = offset }, function(err, data)
+    if err then return cb(err) end
+    cb(nil, data and data.items or {}, data and data.next ~= nil)
+  end)
+end
+
+local function fetch_count(ctx, count, cb)
+  paging.fetch(ctx, {
+    count = count,
+    page_size = 50,
+    fetch = function(offset, limit, page_cb) fetch_page(ctx, offset, limit, page_cb) end,
+  }, cb)
+end
+
 return {
   name = "tracks",
   filetype = "spoil-tracks",
   fetch = function(ctx, cb)
-    return api.playlist_items({ playlist_id = ctx.playlist_id }, cb)
+    ctx.next_offset = 0
+    ctx.exhausted = false
+    fetch_count(
+      ctx,
+      config.options.tracks.initial,
+      function(err, items)
+        cb(err, err and nil or { items = items })
+      end
+    )
+  end,
+  fetch_more = function(ctx, cb)
+    if ctx.exhausted then return cb(nil, { items = {} }) end
+    fetch_count(
+      ctx,
+      config.options.tracks.more,
+      function(err, items)
+        cb(err, err and nil or { items = items })
+      end
+    )
   end,
   format = function(items)
     local rows = {}
