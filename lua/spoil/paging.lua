@@ -6,7 +6,7 @@ local M = {}
 
 --- Fetch up to `count` items from a paged source.
 ---@param ctx spoil.PagingState
----@param opts { count: integer, page_size: integer, max_offset?: integer }
+---@param opts { count: integer, page_size: integer, max_offset?: integer, on_page?: fun(items: table[]) }
 ---@param opts.fetch fun(offset: integer, limit: integer, cb: fun(err: any, items?: table[], has_next?: boolean))
 ---@param cb fun(err: any, items: table[])
 function M.fetch(ctx, opts, cb)
@@ -29,6 +29,7 @@ function M.fetch(ctx, opts, cb)
       for _, item in ipairs(page) do
         items[#items + 1] = item
       end
+      if opts.on_page then opts.on_page(items) end
 
       offset = offset + #page
       remaining = remaining - #page

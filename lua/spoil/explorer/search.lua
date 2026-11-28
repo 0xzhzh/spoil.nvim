@@ -16,11 +16,12 @@ local function fetch_page(ctx, offset, limit, cb)
   end)
 end
 
-local function fetch_count(ctx, count, cb)
+local function fetch_count(ctx, count, cb, on_page)
   paging.fetch(ctx, {
     count = count,
     page_size = 10,
     max_offset = 1000,
+    on_page = on_page,
     fetch = function(offset, limit, page_cb) fetch_page(ctx, offset, limit, page_cb) end,
   }, cb)
 end
@@ -38,6 +39,9 @@ return {
       config.options.search.initial,
       function(err, items)
         cb(err, err and nil or { items = items })
+      end,
+      function(items)
+        cb(nil, { items = items, partial = true })
       end
     )
   end,

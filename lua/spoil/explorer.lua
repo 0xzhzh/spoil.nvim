@@ -288,6 +288,13 @@ load_view = function(buf, view)
   apply_keymaps(buf, view)
 
   vd.fetch(view.context, function(err, data)
+    if not err and data and data.partial then
+      view.items = items_of(data)
+      local s = states[buf]
+      if s and vim.api.nvim_buf_is_valid(buf) and s.view == view then render(buf, view) end
+      return
+    end
+
     view.loading = false
     if err then
       local s = states[buf]
