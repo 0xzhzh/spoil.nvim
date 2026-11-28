@@ -8,6 +8,7 @@ local cache = {}
 local saved_window_opts = {}
 local extmark_ns = vim.api.nvim_create_namespace("spoil.explorer")
 local SHOW_MORE_TEXT = "show more tracks"
+local LOADING_TEXT = "loading tracks..."
 local SHOW_MORE_ITEM = { __spoil_show_more = true }
 
 function M.register_view(name, view)
@@ -104,7 +105,12 @@ end
 
 local function view_has_more(view)
   local vd = views[view.name]
-  return vd and vd.fetch_more and view.context and view.context.exhausted == false and #view.items > 0
+  return vd
+    and vd.fetch_more
+    and not view.loading
+    and view.context
+    and view.context.exhausted == false
+    and #view.items > 0
 end
 
 local function selected_item_for(view, buf)
@@ -136,12 +142,18 @@ local function render(buf, view)
     end
   end
 
-  if view_has_more(view) then
-    lines[#lines + 1] = SHOW_MORE_TEXT
+  local footer
+  if view.loading and vd.fetch_more then
+    footer = LOADING_TEXT
+  elseif view_has_more(view) then
+    footer = SHOW_MORE_TEXT
+  end
+  if footer then
+    lines[#lines + 1] = footer
     highlights[#highlights + 1] = {
       line = #lines - 1,
       start_col = 0,
-      end_col = #SHOW_MORE_TEXT,
+      end_col = #footer,
       hl = "SpoilFooter",
     }
   end
@@ -271,11 +283,15 @@ load_view = function(buf, view)
     view.context.next_offset = cached.next_offset
     view.context.exhausted = cached.exhausted
   end
+  view.loading = true
   render(buf, view)
   apply_keymaps(buf, view)
 
   vd.fetch(view.context, function(err, data)
+    view.loading = false
     if err then
+      local s = states[buf]
+      if s and vim.api.nvim_buf_is_valid(buf) and s.view == view then render(buf, view) end
       if view.name == "tracks" and err.status == 403 then
         E.notify(E.playlist_forbidden())
       else
@@ -494,8 +510,14 @@ function M.show_more()
   local vd = views[view.name]
   if not vd or not vd.fetch_more then return end
 
+  view.loading = true
+  render(buf, view)
+  apply_keymaps(buf, view)
+
   vd.fetch_more(view.context, function(err, data)
+    view.loading = false
     if err then
+      if states[buf] and states[buf].view == view and vim.api.nvim_buf_is_valid(buf) then render(buf, view) end
       E.notify(err)
       return
     end

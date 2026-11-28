@@ -362,6 +362,61 @@ T["fetches playlist tracks in configurable batches"] = function()
   eq(r.sentinel_hl, "SpoilFooter")
 end
 
+T["shows a loading footer while paged views fetch"] = function()
+  local r = child.lua_get([==[(function()
+    local api = require("spoil.api")
+    local config = require("spoil.config")
+    config.options.tracks.initial = 1
+    config.options.tracks.more = 1
+
+    local pending = {}
+    api.playlist_items = function(opts, cb)
+      pending[#pending + 1] = { opts = opts, cb = cb }
+    end
+
+    local explorer = require("spoil.explorer")
+    explorer.open_playlist("p1")
+    local buf = vim.api.nvim_get_current_buf()
+    local function last_line()
+      local count = vim.api.nvim_buf_line_count(buf)
+      return vim.api.nvim_buf_get_lines(buf, count - 1, count, false)[1]
+    end
+
+    local initial = last_line()
+    pending[1].cb(nil, {
+      items = {
+        { item = { name = "One", uri = "spotify:track:1", artists = {}, album = {} } },
+      },
+      next = "next",
+      total = 2,
+    })
+    local loaded = last_line()
+
+    explorer.show_more()
+    local loading_more = last_line()
+    pending[2].cb(nil, {
+      items = {
+        { item = { name = "Two", uri = "spotify:track:2", artists = {}, album = {} } },
+      },
+      next = "next",
+      total = 2,
+    })
+    local more_loaded = last_line()
+
+    return {
+      initial = initial,
+      loaded = loaded,
+      loading_more = loading_more,
+      more_loaded = more_loaded,
+    }
+  end)()]==])
+
+  eq(r.initial, "loading tracks...")
+  eq(r.loaded, "show more tracks")
+  eq(r.loading_more, "loading tracks...")
+  eq(r.more_loaded, "show more tracks")
+end
+
 T["background re-render leaves other windows' cursors alone"] = function()
   local r = child.lua_get([==[(function()
     local api = require("spoil.api")
