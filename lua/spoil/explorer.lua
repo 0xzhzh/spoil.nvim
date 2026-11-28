@@ -13,6 +13,7 @@ end
 
 M.register_view("playlists", require("spoil.explorer.playlists"))
 M.register_view("tracks", require("spoil.explorer.tracks"))
+M.register_view("liked", require("spoil.explorer.liked"))
 
 local function get_state()
   return states[vim.api.nvim_get_current_buf()]
@@ -59,6 +60,9 @@ local function spec_for_uri(uri)
   local path = uri:match("^spoil://(.+)$")
   if path == "playlist" then
     return { name = "playlists", context = {} }
+  end
+  if path == "liked" then
+    return { name = "liked", context = {} }
   end
   local id = path and path:match("^playlist/([^?]+)")
   if id and id ~= "" then
@@ -177,7 +181,9 @@ local function apply_keymaps(buf, view)
           return
         end
       end
-      if state.view and state.view.name == "tracks" then return M.open_playlists() end
+      if state.view and (state.view.name == "tracks" or state.view.name == "liked") then
+        return M.open_playlists()
+      end
       pcall(vim.api.nvim_buf_delete, buf, { force = true })
     end,
     close = function()
@@ -427,6 +433,10 @@ vim.api.nvim_create_autocmd({ "BufReadCmd", "BufNewFile" }, {
 
 function M.open_playlists()
   open_view("spoil://playlist", "playlists", {})
+end
+
+function M.open_liked()
+  open_view("spoil://liked", "liked", {})
 end
 
 function M.open_playlist(id)

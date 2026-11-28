@@ -15,6 +15,10 @@ local commands = {
     desc = "Open a playlist by id or URI",
     run = function(args) user_api.open_playlist(args[1]) end,
   },
+  liked = {
+    desc = "Open liked songs",
+    run = function() user_api.open_liked() end,
+  },
   play = {
     desc = "Resume playback",
     run = function() user_api.play() end,

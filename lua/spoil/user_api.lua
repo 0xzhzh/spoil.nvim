@@ -92,6 +92,11 @@ function M.open_playlists()
   explorer.open_playlists()
 end
 
+function M.open_liked()
+  if not require_auth(M.open_liked) then return end
+  explorer.open_liked()
+end
+
 function M.open_playlist(id)
   if not require_auth(function() M.open_playlist(id) end) then return end
   if id == nil then

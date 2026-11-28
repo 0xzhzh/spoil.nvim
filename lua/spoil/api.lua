@@ -40,6 +40,14 @@ function M.playlist_items(opts, callback)
   return H.paginate("https://api.spotify.com/v1/playlists/" .. opts.playlist_id .. "/items", callback)
 end
 
+--- Get the current user's saved tracks (paginated).
+---@param _ nil
+---@param callback? spoil.Callback
+---@return table|spoil.Error
+function M.saved_tracks(_, callback)
+  return H.paginate("https://api.spotify.com/v1/me/tracks", callback)
+end
+
 --- Get the current playback state, including track, progress, and device info.
 ---@param opts? { market?: string } ISO 3166-1 alpha-2 country code
 ---@param callback? spoil.Callback

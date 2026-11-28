@@ -170,6 +170,7 @@ T["opens spoil URIs with :edit"] = function()
         total = 1,
       })
     end
+    api.saved_tracks = api.playlist_items
 
     require("spoil.explorer")
     vim.cmd("edit spoil://playlist")
@@ -188,6 +189,14 @@ T["opens spoil URIs with :edit"] = function()
       lines = vim.api.nvim_buf_get_lines(tracks_buf, 0, -1, false),
     }
 
+    vim.cmd("edit spoil://liked")
+    local liked_buf = vim.api.nvim_get_current_buf()
+    local liked = {
+      name = vim.api.nvim_buf_get_name(liked_buf),
+      filetype = vim.bo[liked_buf].filetype,
+      lines = vim.api.nvim_buf_get_lines(liked_buf, 0, -1, false),
+    }
+
     vim.cmd("edit spoil://playlist")
     local reused = vim.api.nvim_get_current_buf() == playlists_buf
     local count = 0
@@ -196,11 +205,12 @@ T["opens spoil URIs with :edit"] = function()
       if name == "spoil://playlist" or name == "spoil://playlist/p1" then count = count + 1 end
     end
 
-    return { playlists = playlists, tracks = tracks, reused = reused, count = count }
+    return { playlists = playlists, tracks = tracks, liked = liked, reused = reused, count = count }
   end)()]])
 
   eq(r.playlists, { name = "spoil://playlist", filetype = "spoil-playlists", lines = { "Mix  1  private  alice" } })
   eq(r.tracks, { name = "spoil://playlist/p1", filetype = "spoil-tracks", lines = { "Song  3:42  Artist  Album" } })
+  eq(r.liked, { name = "spoil://liked", filetype = "spoil-tracks", lines = { "Song  3:42  Artist  Album" } })
   eq(r.reused, true)
   eq(r.count, 2)
 end

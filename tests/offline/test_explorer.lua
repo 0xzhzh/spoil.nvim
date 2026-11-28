@@ -184,6 +184,43 @@ T["hides playlists that cannot be opened"] = function()
   eq(r[2]:find("Shared", 1, true) ~= nil, true)
 end
 
+T["renders liked songs"] = function()
+  local r = child.lua_get([==[(function()
+    local api = require("spoil.api")
+    api.saved_tracks = function(_, cb)
+      cb(nil, {
+        items = {
+          {
+            track = {
+              name = "Song",
+              uri = "spotify:track:1",
+              artists = { { name = "Artist" } },
+              album = { name = "Album" },
+              duration_ms = 222000,
+            },
+          },
+        },
+        total = 1,
+      })
+    end
+
+    local explorer = require("spoil.explorer")
+    explorer.open_liked()
+    local buf = vim.api.nvim_get_current_buf()
+    return {
+      name = vim.api.nvim_buf_get_name(buf),
+      filetype = vim.bo[buf].filetype,
+      lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false),
+      selected = explorer.get_selected_track(),
+    }
+  end)()]==])
+
+  eq(r.name, "spoil://liked")
+  eq(r.filetype, "spoil-tracks")
+  eq(r.lines, { "Song  3:42  Artist  Album" })
+  eq(r.selected.uri, "spotify:track:1")
+end
+
 T["background re-render leaves other windows' cursors alone"] = function()
   local r = child.lua_get([==[(function()
     local api = require("spoil.api")
