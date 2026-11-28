@@ -417,6 +417,32 @@ T["shows a loading footer while paged views fetch"] = function()
   eq(r.more_loaded, "show more tracks")
 end
 
+T["shows a loading footer while playlists fetch"] = function()
+  local r = child.lua_get([==[(function()
+    local api = require("spoil.api")
+    local pending
+    api.my_playlists = function(_, cb) pending = cb end
+
+    local explorer = require("spoil.explorer")
+    explorer.open_playlists()
+    local buf = vim.api.nvim_get_current_buf()
+    local count = vim.api.nvim_buf_line_count(buf)
+    local loading = vim.api.nvim_buf_get_lines(buf, count - 1, count, false)[1]
+
+    pending(nil, {
+      items = { { id = "p1", name = "Mix", uri = "spotify:playlist:p1", tracks = { total = 1 } } },
+      total = 1,
+    })
+    count = vim.api.nvim_buf_line_count(buf)
+    local loaded = vim.api.nvim_buf_get_lines(buf, count - 1, count, false)[1]
+
+    return { loading = loading, loaded = loaded }
+  end)()]==])
+
+  eq(r.loading, "loading playlists...")
+  eq(r.loaded, "Mix  1  ?  ?")
+end
+
 T["background re-render leaves other windows' cursors alone"] = function()
   local r = child.lua_get([==[(function()
     local api = require("spoil.api")

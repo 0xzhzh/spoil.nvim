@@ -38,6 +38,7 @@ end
 return {
   name = "playlists",
   filetype = "spoil-playlists",
+  loading_text = "loading playlists...",
   fetch = function(_ctx, cb)
     api.my_playlists(nil, function(err, data)
       if err then return cb(err) end

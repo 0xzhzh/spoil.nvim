@@ -143,8 +143,8 @@ local function render(buf, view)
   end
 
   local footer
-  if view.loading and vd.fetch_more then
-    footer = LOADING_TEXT
+  if view.loading then
+    footer = vd.loading_text or LOADING_TEXT
   elseif view_has_more(view) then
     footer = SHOW_MORE_TEXT
   end
