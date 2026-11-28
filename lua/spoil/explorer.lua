@@ -7,6 +7,8 @@ local buffers = {}
 local cache = {}
 local saved_window_opts = {}
 local extmark_ns = vim.api.nvim_create_namespace("spoil.explorer")
+local SHOW_MORE_TEXT = "show more tracks"
+local SHOW_MORE_ITEM = { __spoil_show_more = true }
 
 function M.register_view(name, view)
   views[name] = view
@@ -100,6 +102,25 @@ local function items_of(data)
   return data.items or {}
 end
 
+local function view_has_more(view)
+  local vd = views[view.name]
+  return vd and vd.fetch_more and view.context and view.context.exhausted == false and #view.items > 0
+end
+
+local function selected_item_for(view, buf)
+  local has_more = view_has_more(view)
+  if not view.items or #view.items == 0 then return has_more and SHOW_MORE_ITEM or nil end
+
+  local win = window_for_buffer(buf)
+  if not win then return nil end
+  local ok, cursor = pcall(vim.api.nvim_win_get_cursor, win)
+  local idx = (ok and cursor and cursor[1]) or view.cursor or 1
+  idx = math.max(idx, 1)
+  if has_more and idx == #view.items + 1 then return SHOW_MORE_ITEM end
+  idx = math.min(idx, #view.items)
+  return view.items[idx]
+end
+
 local function render(buf, view)
   local vd = views[view.name]
   if not vd then return end
@@ -113,6 +134,16 @@ local function render(buf, view)
     for _, item in ipairs(view.items) do
       table.insert(lines, vd.render(item))
     end
+  end
+
+  if view_has_more(view) then
+    lines[#lines + 1] = SHOW_MORE_TEXT
+    highlights[#highlights + 1] = {
+      line = #lines - 1,
+      start_col = 0,
+      end_col = #SHOW_MORE_TEXT,
+      hl = "SpoilFooter",
+    }
   end
 
   vim.bo[buf].modifiable = true
@@ -204,14 +235,10 @@ local function apply_keymaps(buf, view)
     end,
     selected_item = function()
       local state = states[buf]
-      local v = state and state.view
-      if not v or not v.items or #v.items == 0 then return nil end
-      local win = window_for_buffer(buf)
-      if not win then return nil end
-      local ok, cursor = pcall(vim.api.nvim_win_get_cursor, win)
-      local idx = (ok and cursor and cursor[1]) or v.cursor or 1
-      idx = math.min(math.max(idx, 1), #v.items)
-      return v.items[idx]
+      return state and selected_item_for(state.view, buf) or nil
+    end,
+    show_more = function()
+      M.show_more()
     end,
   }
 
@@ -476,12 +503,12 @@ function M.show_more()
     local items = data and data.items or {}
     if #items == 0 then
       notify.info("No more results")
-      return
+    else
+      for _, item in ipairs(items) do
+        table.insert(view.items, item)
+      end
     end
 
-    for _, item in ipairs(items) do
-      table.insert(view.items, item)
-    end
     cache[cache_key(view.name, view.context)] = {
       items = view.items,
       next_offset = view.context.next_offset,
@@ -509,15 +536,8 @@ function M.get_selected_item()
   local buf = visible_spoil_buf()
   local s = buf and states[buf]
   local v = s and s.view
-  if not v or not v.items or type(v.items) ~= "table" or #v.items == 0 then return nil end
-
-  local win = window_for_buffer(buf)
-  if not win then return nil end
-  local ok, cursor = pcall(vim.api.nvim_win_get_cursor, win)
-  local idx = (ok and cursor and cursor[1]) or v.cursor or 1
-  if type(idx) ~= "number" or idx < 1 then idx = 1 end
-  if idx > #v.items then idx = #v.items end
-  return v.items[idx]
+  if not v or type(v.items) ~= "table" then return nil end
+  return selected_item_for(v, buf)
 end
 
 function M.get_selected_playlist()

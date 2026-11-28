@@ -21,6 +21,16 @@ local function duration_of(track)
   return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
 
+local function selected_track(ctx)
+  if not ctx or not ctx.selected_item then return nil end
+  local item = ctx.selected_item()
+  if item and item.__spoil_show_more then
+    if ctx.show_more then ctx.show_more() end
+    return nil
+  end
+  return track_of(item or {})
+end
+
 local function fetch_page(ctx, offset, limit, cb)
   api.playlist_items({ playlist_id = ctx.playlist_id, limit = limit, offset = offset }, function(err, data)
     if err then return cb(err) end
@@ -83,7 +93,7 @@ return {
     {
       "o",
       function(view, ctx)
-        local track = track_of(ctx.selected_item() or {})
+        local track = selected_track(ctx)
         if not track then return end
         if track.album and track.album.uri then
           require("spoil").play_context(track.album.uri)
@@ -95,7 +105,7 @@ return {
     {
       "<CR>",
       function(view, ctx)
-        local track = track_of(ctx.selected_item() or {})
+        local track = selected_track(ctx)
         if not track or not track.uri then return end
         require("spoil").play_track(track)
       end,
@@ -109,7 +119,7 @@ return {
     {
       "a",
       function(view, ctx)
-        require("spoil").queue_selected()
+        if selected_track(ctx) then require("spoil").queue_selected() end
       end,
     },
     {

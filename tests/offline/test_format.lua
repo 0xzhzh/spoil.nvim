@@ -59,6 +59,7 @@ T["defines overridable highlight groups"] = function()
       "SpoilTrackAlbum",
       "SpoilTrackDuration",
       "SpoilMuted",
+      "SpoilFooter",
     }
 
     local missing = {}
@@ -66,13 +67,19 @@ T["defines overridable highlight groups"] = function()
       if not next(vim.api.nvim_get_hl(0, { name = name })) then missing[#missing + 1] = name end
     end
 
+    local show_more = vim.api.nvim_get_hl(0, { name = "SpoilFooter" })
     vim.api.nvim_set_hl(0, "SpoilTrackTitle", { fg = 0x123456 })
     format.define_highlights()
-    return { missing = missing, fg = vim.api.nvim_get_hl(0, { name = "SpoilTrackTitle" }).fg }
+    return {
+      missing = missing,
+      fg = vim.api.nvim_get_hl(0, { name = "SpoilTrackTitle" }).fg,
+      italic = show_more.italic,
+    }
   end)()]])
 
   eq(r.missing, {})
   eq(r.fg, 0x123456)
+  eq(r.italic, true)
 end
 
 return T

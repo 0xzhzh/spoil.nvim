@@ -17,6 +17,11 @@ function M.define_highlights()
   for name, link in pairs(highlight_links) do
     vim.api.nvim_set_hl(0, name, { link = link, default = true })
   end
+
+  local muted = vim.api.nvim_get_hl(0, { name = "SpoilMuted", link = false })
+  muted.italic = true
+  muted.default = true
+  vim.api.nvim_set_hl(0, "SpoilFooter", muted)
 end
 
 M.define_highlights()

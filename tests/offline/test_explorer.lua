@@ -70,7 +70,8 @@ T["renders playlists and tracks and queues from the tracks view"] = function()
 
     local keys = {}
     for _, km in ipairs(require("spoil.explorer.tracks").keymaps) do keys[km[1]] = km[2] end
-    keys["a"]({}, {})
+    local track = { uri = "spotify:track:1" }
+    keys["a"]({}, { selected_item = function() return { track = track } end })
 
     return { playlists = playlists, tracks = tracks, has_a = keys["a"] ~= nil, queued = queued }
   end)()]==])
@@ -298,8 +299,8 @@ T["fetches search results in configurable batches"] = function()
   end)()]==])
 
   eq(r.configured, { initial = 40, more = 20 })
-  eq(r.initial, 40)
-  eq(r.more, 60)
+  eq(r.initial, 41)
+  eq(r.more, 61)
   eq(r.offsets, { 0, 10, 20, 30, 40, 50 })
 end
 
@@ -330,16 +331,35 @@ T["fetches playlist tracks in configurable batches"] = function()
     explorer.open_playlist("p1")
     local buf = vim.api.nvim_get_current_buf()
     local initial = vim.api.nvim_buf_line_count(buf)
-    explorer.show_more()
+    local last_line = vim.api.nvim_buf_get_lines(buf, initial - 1, initial, false)[1]
+    local ns = vim.api.nvim_get_namespaces()["spoil.explorer"]
+    local sentinel_hl
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
+      if mark[2] == initial - 1 then sentinel_hl = mark[4].hl_group end
+    end
+
+    vim.api.nvim_win_set_cursor(0, { initial, 0 })
+    for _, map in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
+      if map.lhs == "<CR>" then map.callback() end
+    end
     local more = vim.api.nvim_buf_line_count(buf)
 
-    return { initial = initial, more = more, offsets = offsets, configured = config.options.tracks }
+    return {
+      initial = initial,
+      more = more,
+      offsets = offsets,
+      configured = config.options.tracks,
+      last_line = last_line,
+      sentinel_hl = sentinel_hl,
+    }
   end)()]==])
 
   eq(r.configured, { initial = 200, more = 40 })
-  eq(r.initial, 200)
-  eq(r.more, 240)
+  eq(r.initial, 201)
+  eq(r.more, 241)
   eq(r.offsets, { 0, 50, 100, 150, 200 })
+  eq(r.last_line, "show more tracks")
+  eq(r.sentinel_hl, "SpoilFooter")
 end
 
 T["background re-render leaves other windows' cursors alone"] = function()
